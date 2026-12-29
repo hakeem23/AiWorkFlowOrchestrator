@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiWorkFlowOrchestrator mockup</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#e8ebee;--panel:#fff;--canvas:#f4f6f7;--dot:#cfd5da;--hover:#eef1f3;
+  --ink:#191d21;--ink-2:#545c65;--line:#d6dbe0;--line-2:#a9b1ba;
+  --primary:#191d21;--on-primary:#fff;--focus:#2563d9;
+  --wait:#7d4a00;--wait-bg:#ffefd0;--ok:#1b6641;--bad:#a1281f;
+  --claude:#b5522b;--openai:#1c7758;--deepseek:#2b57cc;--local:#6b7280;--you:#191d21;
+  --mono:"Cascadia Code",Consolas,ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#131619;--panel:#1d2125;--canvas:#171a1d;--dot:#2e3439;--hover:#272c31;
+  --ink:#eceff1;--ink-2:#a6aeb7;--line:#31373d;--line-2:#59626b;
+  --primary:#eceff1;--on-primary:#191d21;--focus:#7aa7ff;
+  --wait:#ffcf7d;--wait-bg:#41300f;--ok:#7bd3a5;--bad:#ff9c93;
+  --claude:#e8875f;--openai:#55c79f;--deepseek:#85a5ff;--local:#a2aab4;--you:#eceff1;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+h2{font-size:18px;font-weight:600;margin:0;line-height:1.3}
+h3{font-size:14px;font-weight:600;margin:0}
+p{margin:0}
+.dim{color:var(--ink-2)}
+.small{font-size:13px}
+code,.file{font-family:var(--mono);font-size:12.5px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.app{display:grid;grid-template-columns:196px minmax(0,1fr);height:100vh}
+.rail{display:flex;flex-direction:column;gap:2px;padding:16px 10px;border-right:1px solid var(--line)}
+.rail h1{font-size:14px;font-weight:600;margin:0 10px 14px;line-height:1.3}
+.rail button{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
+.rail button:hover{background:var(--hover)}
+.rail button[aria-current=page]{background:var(--panel);font-weight:600}
+.count{background:var(--wait-bg);color:var(--wait);border-radius:9px;padding:0 7px;font-size:12px;font-weight:600}
+.note{margin-top:auto;padding:10px;font-size:12px;color:var(--ink-2)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--canvas)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:11px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar .push{margin-left:auto}
+
+.btn{padding:6px 13px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel);cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.main{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:600}
+.btn.main:hover{opacity:.88}
+.btn.text{border-color:transparent;background:none;padding-inline:6px;text-decoration:underline;text-underline-offset:3px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel)}
+textarea{resize:vertical;min-height:92px;line-height:1.45}
+.bar select{width:auto;font-weight:600}
+
+.editor{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 356px;min-height:0}
+.canvas{overflow:auto;padding:24px;background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0/20px 20px}
+.flow{position:relative;width:min(344px,calc(100% - 44px));margin:0 auto}
+.flow svg{position:absolute;left:100%;top:0;width:42px;height:100%;overflow:visible;pointer-events:none;color:var(--line-2)}
+.node{display:block;width:100%;padding:10px 13px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);text-align:left;cursor:pointer}
+.node:hover{border-color:var(--ink-2)}
+.node[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.node.edge{width:auto;margin:0 auto;padding:6px 16px;border-radius:18px}
+.node .top,.node .who{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.node .top{font-weight:600}
+.node .who{margin-top:3px;font-size:13px;color:var(--ink-2)}
+.node .rule{margin-top:5px;font-size:12.5px;color:var(--ink-2)}
+.end{text-align:center;font-size:13px;color:var(--ink-2)}
+.by{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.by::before{content:"";flex:none;width:9px;height:9px;border-radius:2px;background:var(--c)}
+.effort{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.meter{display:inline-flex;align-items:flex-end;gap:2px;height:14px;color:var(--ink)}
+.meter i{width:3px;border-radius:1px;background:var(--line-2);opacity:.6}
+.meter i.on{background:currentColor;opacity:1}
+.st{font-size:12.5px;font-weight:600;white-space:nowrap}
+.st.done{color:var(--ok)}.st.waiting{color:var(--wait)}.st.running{color:var(--ink)}.st.stopped,.st.skipped{color:var(--ink-2)}
+.st.running::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:currentColor;animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.st.running::before{animation:none}}
+.link{position:relative;display:grid;place-items:center;height:38px}
+.link::before{content:"";position:absolute;left:50%;top:0;bottom:2px;border-left:1.5px solid var(--line-2)}
+.link::after{content:"";position:absolute;left:50%;bottom:3px;width:7px;height:7px;border:solid var(--line-2);border-width:0 1.5px 1.5px 0;transform:translateX(-3px) rotate(45deg)}
+.link button{position:relative;top:-4px;z-index:1;width:22px;height:22px;padding:0;line-height:1;border:1px solid var(--line-2);border-radius:50%;background:var(--panel);cursor:pointer}
+.link button::after{content:"";position:absolute;inset:-8px}
+.link button:hover{background:var(--primary);color:var(--on-primary)}
+
+.side{overflow:auto;padding:16px 18px 28px;background:var(--panel);border-left:1px solid var(--line)}
+.f{margin:0 0 14px;padding:0;border:0;min-width:0}
+.f>label,.f>legend{display:block;margin-bottom:4px;padding:0;font-size:13px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:6px;overflow:hidden}
+.seg label{flex:1;padding:6px 2px;text-align:center;font-size:13px;cursor:pointer}
+.seg label+label{border-left:1px solid var(--line)}
+.seg label:hover{background:var(--hover)}
+.seg label:has(:checked){background:var(--primary);color:var(--on-primary);font-weight:600}
+.seg label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:-3px}
+.err{margin-top:5px;font-size:13px;color:var(--bad)}
+.err:empty{display:none}
+details{border-top:1px solid var(--line);padding:9px 0}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+summary span{font-weight:400;color:var(--ink-2)}
+details>div{padding:9px 0 3px}
+.check{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.check input{margin-top:4px}
+.row{display:flex;gap:8px;align-items:center;padding:4px 0}
+.row>span:first-child{flex:1;min-width:0}
+.row select{width:auto}
+
+.page{flex:1;overflow:auto;padding:22px 24px 40px}
+.page>*{max-width:860px}
+.page>.lead{margin:3px 0 18px;color:var(--ink-2)}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.item{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 16px}
+.item+.item{border-top:1px solid var(--line)}
+.item .grow{flex:1 1 220px;min-width:0}
+.item select{width:auto}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:26px 0 8px}
+.box{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.runs{flex:1;display:grid;grid-template-columns:236px minmax(0,1fr);min-height:0}
+.runlist{overflow:auto;padding:12px 10px;border-right:1px solid var(--line);background:var(--panel)}
+.runlist button{display:block;width:100%;padding:9px 10px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
+.runlist button:hover{background:var(--hover)}
+.runlist button[aria-pressed=true]{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ask{margin:16px 0;padding:16px;border:1px solid var(--wait);border-radius:8px;background:var(--panel)}
+.ask h3{color:var(--wait)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+pre{margin:10px 0 0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.6 var(--mono);background:var(--canvas);border-radius:6px}
+dialog{width:min(680px,92vw);max-height:84vh;padding:20px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+
+@media (max-width:900px){
+  .app{display:block;height:auto}
+  .rail{flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+  .rail h1,.note{display:none}
+  .rail button{flex:none;gap:7px}
+  .editor,.runs{display:block}
+  .canvas{padding:20px 12px}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .runlist{border-right:0;border-bottom:1px solid var(--line)}
+  .page{padding:18px 14px 32px}
+}
+</style>
+</head>
+<body>
+<div class="vh" id="live" aria-live="polite"></div>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Main"></nav>
+  <main id="main"></main>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<input type="file" id="file" accept=".json,application/json" aria-label="Choose a JSON file to import" hidden>
+
+<script>
+const L5=['low','medium','high','xhigh','max'], DS=['off','low','high','max'];
+const WEIGHT={off:0,low:1,medium:2,high:3,xhigh:4,max:5};
+const CLAUDE=[['claude-fable-5-2','Claude Fable 5.2',L5],['claude-opus-5-6','Claude Opus 5.6',L5],['claude-sonnet-5-6','Claude Sonnet 5.6',L5],['claude-haiku-5-5','Claude Haiku 5.5',L5]];
+const CONNS=[
+  {id:'claude-code',name:'Claude Code',p:'claude',auth:'Signed in with your Claude plan',how:'plan',cost:'In your plan',models:CLAUDE},
+  {id:'openai',name:'OpenAI',p:'openai',auth:'API key',how:'key',cost:'$0.31',models:[['gpt-6.3-astra','GPT-6.3 Astra',L5]]},
+  {id:'deepseek',name:'DeepSeek',p:'deepseek',auth:'API key',how:'key',cost:'$0.12',models:[['deepseek-v4-pro','DeepSeek V4 Pro',DS],['deepseek-flash','DeepSeek Flash',DS]]},
+  {id:'ollama',name:'Ollama on this computer',p:'local',auth:'http://localhost:11434',how:'url',cost:'Free',models:[['gpt-oss:20b','gpt-oss 20b',['low','medium','high']]]}
+];
+const TOOLS={
+  'Jira':[['Read ticket','allow'],['Add comment','ask'],['Change status','ask']],
+  'Gmail':[['Read emails','allow'],['Create draft','ask'],['Send reply','ask']],
+  'Project files':[['Read files','allow'],['Edit files','ask']],
+  'Terminal':[['Run tests','ask'],['Run any command','block']]
+};
+const SKILLS=[
+  {name:'team-style',desc:'How the team writes comments, commits and tickets'},
+  {name:'ticket-analysis',desc:'Finds what a ticket asks for and what it leaves out'},
+  {name:'planning',desc:'Turns an analysis into small, testable steps'},
+  {name:'email-tone',desc:'Short, polite replies in the language of the sender'}
+];
+let baseText='Write clearly. If something is missing, say so. Do not guess.';
+
+const ai=(id,name,conn,model,effort,writes,o)=>({id,type:'ai',name,conn,model,effort,writes,prompt:'',skills:[],tools:{},reads:[],mins:20,cost:2,...o});
+const WF={
+  ticket:{name:'Jira ticket',goal:'Take one ticket from reading to done.',start:{mode:'manual',label:'Ticket key',every:'15 minutes'},steps:[
+    ai('analyze','Analyze ticket','claude-code','claude-opus-5-6','max','analysis.md',{prompt:'Read the ticket. Explain what has to be done and list anything unclear or missing.',skills:['ticket-analysis'],tools:{'Read ticket':'allow'}}),
+    ai('plan','Write plan','claude-code','claude-fable-5-2','high','plan.md',{prompt:'Write a step by step plan from the analysis. Keep each step small enough to test.',skills:['planning'],reads:['analysis.md'],tools:{'Read files':'allow'}}),
+    {id:'ok',type:'approval',name:'Approve plan',shows:'plan.md',back:'plan'},
+    ai('build','Implement','deepseek','deepseek-v4-pro','high','changes.md',{prompt:'Follow the plan on a separate branch. Run the tests before you finish.',reads:['plan.md'],tools:{'Read files':'allow','Edit files':'allow','Run tests':'allow'},mins:60,cost:5}),
+    ai('review','Review changes','openai','gpt-6.3-astra','high','review.md',{prompt:'Compare the changes with the plan. Pass only if every step is done and tested.',reads:['plan.md','changes.md'],loop:'build'}),
+    ai('update','Update ticket','claude-code','claude-haiku-5-5','low','summary.md',{prompt:'Write a short comment that says what changed and move the ticket to In review.',skills:['team-style'],reads:['changes.md','review.md'],tools:{'Add comment':'ask','Change status':'ask'}})
+  ]},
+  email:{name:'Email replies',goal:'Answer routine emails and leave the rest for me.',start:{mode:'schedule',label:'',every:'15 minutes'},steps:[
+    ai('sort','Sort new emails','ollama','gpt-oss:20b','low','sorted.md',{prompt:'Mark each email as needs reply, for information, or ignore.',tools:{'Read emails':'allow'}}),
+    {id:'need',type:'condition',name:'Any that need a reply?',shows:'sorted.md'},
+    ai('draft','Draft replies','claude-code','claude-sonnet-5-6','medium','drafts.md',{prompt:'Write a reply to each email marked needs reply.',skills:['email-tone'],reads:['sorted.md']}),
+    ai('send','Send replies','claude-code','claude-haiku-5-5','low','sent.md',{prompt:'Send each draft exactly as written.',reads:['drafts.md'],tools:{'Send reply':'ask'}})
+  ]}
+};
+const OUT={
+  'analysis.md':'# Analysis: SHOP-142\n\nThe discount is applied when the code is entered, and again when the order total is recalculated.\n\nMissing from the ticket: what should happen when a customer enters two codes.\nAffected: cart total, order confirmation email.',
+  'plan.md':'# Plan: SHOP-142\n\n1. Calculate the discount in one place, when the total is computed.\n2. Remove the second calculation from checkout.\n3. Add tests for a valid code, an expired code and a removed code.\n\nNot included: using two codes on one order.',
+  'changes.md':'# Changes: SHOP-142\n\nBranch: fix/shop-142\nDiscount calculation moved into the order total. Second calculation removed.\nTests: 3 added, all pass.',
+  'review.md':'# Review: SHOP-142\n\nResult: pass\nAll three plan steps are done and tested.',
+  'summary.md':'Comment added and ticket moved to In review.',
+  'sorted.md':'# New emails: 3\n\nNeeds reply: Invoice for November (sara@example.com)\nFor information: Office closed on Thursday\nIgnore: Weekly newsletter',
+  'drafts.md':'To: sara@example.com\nSubject: Re: Invoice for November\n\nHi Sara,\n\nThe November invoice is attached. Payment is due on 15 January.\n\nThanks',
+  'sent.md':'1 reply sent.'
+};
+const ASK={
+  update:{tool:'Add comment',title:'wants to update SHOP-142',body:'Comment:\nThe discount is now calculated once, when the total is computed. Three tests added.\nBranch: fix/shop-142\n\nStatus: In progress -> In review',yes:'Update ticket',no:"Don't update"},
+  send:{tool:'Send reply',title:'wants to send 1 email',body:OUT['drafts.md'],yes:'Send email',no:"Don't send"},
+  edit:{tool:'Edit files',title:'wants to edit 2 files',body:'src/cart/total.ts\nsrc/checkout/discount.ts',yes:'Allow edits',no:'Stop run',stop:true}
+};
+const askOf=s=>Object.values(ASK).find(a=>s.tools?.[a.tool]==='ask');
+const LABEL={done:'Done',running:'Running',waiting:'Waiting for you',stopped:'Stopped',skipped:'Skipped'};
+
+const EVERY=['5 minutes','15 minutes','1 hour','1 day'];
+const CHANGES=Object.values(TOOLS).flat().filter(t=>t[1]!=='allow').map(t=>t[0]);
+
+const S={view:'workflows',msg:'',wf:'ticket',sel:'plan',run:1,runs:[],open:{},tested:{},add:{p:'claude',how:'plan'}};
+S.runs.push({n:1,wf:'email',when:'Today, 09:30',steps:structuredClone(WF.email.steps),st:{sort:'done',need:'done',draft:'done',send:'waiting'},look:'draft'});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const conn=id=>CONNS.find(c=>c.id===id);
+const model=s=>conn(s.conn).models.find(m=>m[0]===s.model);
+const step=()=>WF[S.wf].steps.find(s=>s.id===S.sel);
+const opts=(list,cur)=>list.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`}).join('');
+const by=(p,t)=>`<span class="by" style="--c:var(--${p})">${esc(t)}</span>`;
+const meter=l=>`<span class="meter" aria-hidden="true">${[4,6,9,11,14].map((h,i)=>`<i style="height:${h}px"${i<WEIGHT[l]?' class="on"':''}></i>`).join('')}</span>`;
+const status=s=>s?`<span class="st ${s}">${LABEL[s]}</span>`:'';
+const active=wf=>S.runs.find(r=>r.wf===wf&&!r.done);
+const waiting=()=>S.runs.filter(r=>Object.values(r.st).includes('waiting')).length;
+
+function rail(){
+  const n=waiting();
+  $('rail').innerHTML='<h1>AiWorkFlow<wbr>Orchestrator</h1>'+[['workflows','Workflows'],['runs','Runs'],['models','Models'],['skills','Skills'],['tools','Tools']]
+    .map(([v,t])=>`<button id="nav-${v}" data-act="view" data-arg="${v}"${S.view===v?' aria-current="page"':''}>${t}${v==='runs'&&n?`<span class="count" title="${n} waiting for you">${n}</span>`:''}</button>`).join('')
+    +'<p class="note">This is a mockup with sample data. It does not call any model.</p>';
+}
+
+function nodeHTML(s,st){
+  let who,extra='';
+  if(s.type==='ai'){
+    who=by(conn(s.conn).p,model(s)[1])+(conn(s.conn).need?'<span class="err" style="margin:0">Sign in first</span>':s.effort?`<span class="effort">${meter(s.effort)}${s.effort}</span>`:'<span class="err" style="margin:0">Pick an effort</span>');
+    const t=WF[S.wf].steps.find(x=>x.id===s.loop);
+    if(t) extra=`<div class="rule">If it fails: back to ${esc(t.name)}, up to 3 times</div>`;
+  }else if(s.type==='approval') who=by('you','You')+`<span class="file">${esc(s.shows)}</span>`;
+  else{who=`<span>Checks <span class="file">${esc(s.shows)}</span></span>`;extra='<div class="rule">If no: stop here</div>'}
+  return `<button class="node" id="n-${s.id}" data-act="sel" data-arg="${s.id}" aria-pressed="${S.sel===s.id}"><div class="top"><span>${esc(s.name)}</span>${status(st)}</div><div class="who">${who}</div>${extra}</button>`;
+}
+function workflows(){
+  const w=WF[S.wf],r=active(S.wf),wait=r&&Object.values(r.st).includes('waiting');
+  const link=i=>`<div class="link"><button data-act="insert" data-arg="${i}" aria-label="Add a step here" title="Add a step here">+</button></div>`;
+  const go=w.start.mode==='manual'?`Start: ${w.start.label||'by hand'}`:`Start: every ${w.start.every}${w.start.off?' (off)':''}`;
+  return `<div class="bar"><label class="vh" for="wf">Workflow</label><select id="wf" data-bind="wf">${opts(Object.entries(WF).map(([k,v])=>[k,v.name]),S.wf)}</select>
+    <button class="btn" data-act="newwf">New workflow</button>
+    <button class="btn" data-act="import">Import</button>
+    <button class="btn" data-act="export">Export</button>
+    ${S.msg?`<span class="small dim">${esc(S.msg)}</span>`:''}
+    <span class="push">${wait?`<button class="btn text" data-act="openrun" data-arg="${r.n}">Waiting for you. Open the run</button>`:''}</span>
+    ${r?`<button class="btn" data-act="openrun" data-arg="${r.n}">Show run</button>`:'<button class="btn main" id="runbtn" data-act="run">Run</button>'}</div>
+  <div class="editor"><section class="canvas" aria-label="Workflow steps"><div class="flow" id="flow">
+    <button class="node edge" id="n-start" data-act="sel" data-arg="start" aria-pressed="${S.sel==='start'}">${esc(go)}</button>
+    ${link(0)}${w.steps.map((s,i)=>nodeHTML(s,r?.st[s.id])+link(i+1)).join('')}<p class="end" id="endnote">${w.steps.length?'End':'No steps yet. Press + to add the first one.'}</p></div></section>
+  <aside class="side" aria-label="Step settings">${side()}</aside></div>`;
+}
+const sect=(id,title,sum,body)=>`<details data-open="${id}"${S.open[id]?' open':''}><summary id="s-${id}">${title} <span>${esc(sum)}</span></summary><div>${body}</div></details>`;
+const field=(id,label,html)=>`<div class="f"><label for="${id}">${label}</label>${html}</div>`;
+function side(){
+  const w=WF[S.wf],s=step();
+  if(!s){
+    const m=w.start.mode;
+    return `<h2 style="margin-bottom:14px">Start</h2>${field('smode','How it starts',`<select id="smode" data-bind="start.mode">${opts([['manual','When I press Run'],['schedule','On a schedule']],m)}</select>`)}
+      ${m==='manual'?field('slabel','What to ask for',`<input type="text" id="slabel" data-text="start.label" value="${esc(w.start.label)}">`):field('severy','Every',`<select id="severy" data-bind="start.every">${opts(EVERY,w.start.every)}</select>`)+`<label class="check" style="margin-bottom:12px"><input type="checkbox" id="son" data-sched="1"${w.start.off?'':' checked'}>Schedule is on</label>`}
+      ${field('goal','Instructions for the whole workflow',`<textarea id="goal" data-text="goal">${esc(w.goal)}</textarea>`)}`;
+  }
+  const i=w.steps.indexOf(s),before=w.steps.slice(0,i),files=before.filter(x=>x.writes).map(x=>x.writes);
+  let h=field('name','Name',`<input type="text" id="name" data-text="name" value="${esc(s.name)}">`)
+    +field('type','Who does this step',`<select id="type" data-bind="type">${opts([['ai','A model'],['approval','Me, by approving'],['condition','A yes or no check']],s.type)}</select>`);
+  if(s.type==='ai'){
+    const lv=model(s)[2];
+    h+=`<div class="two">${field('conn','Connection',`<select id="conn" data-bind="conn">${opts(CONNS.map(c=>[c.id,c.name]),s.conn)}</select>`)}
+      ${field('model','Model',`<select id="model" data-bind="model">${opts(conn(s.conn).models,s.model)}</select>`)}</div>
+      ${conn(s.conn).need?'<p class="err" style="margin:-6px 0 12px">Sign in to this connection on the Models screen first.</p>':''}<fieldset class="f"><legend>Effort</legend><div class="seg">${lv.map(l=>`<label><input class="vh" type="radio" name="effort" id="e-${l}" data-bind="effort" value="${l}"${l===s.effort?' checked':''}>${l}</label>`).join('')}</div>
+      <p class="err">${s.effort?'':esc(s.miss?`${s.miss} is not available on this connection. Check the model, then pick an effort.`:s.lost?`${model(s)[1]} has no ${s.lost} level. Pick one of these.`:'Pick an effort.')}</p></fieldset>
+      ${field('prompt','Instructions',`<textarea id="prompt" data-text="prompt">${esc(s.prompt)}</textarea>`)}
+      <button class="btn" style="margin-bottom:14px" data-act="preview">Preview full prompt</button>`;
+    h+=sect('skills','Skills',s.skills.join(', ')||'None',SKILLS.map(k=>`<label class="check"><input type="checkbox" id="k-${esc(k.name)}" data-skill="${esc(k.name)}"${s.skills.includes(k.name)?' checked':''}><span>${esc(k.name)}<br><span class="dim small">${esc(k.desc)}</span></span></label>`).join(''));
+    const on=Object.keys(s.tools),off=Object.values(TOOLS).flat().map(t=>t[0]).filter(t=>!on.includes(t));
+    h+=sect('tools','Tools',on.join(', ')||'None',on.map(t=>`<div class="row"><span>${esc(t)}</span><select aria-label="Rule for ${esc(t)}" id="t-${esc(t)}" data-rule="${esc(t)}">${opts([['allow','Allow'],['ask','Ask me']],s.tools[t])}</select><button class="btn text" data-act="untool" data-arg="${esc(t)}" aria-label="Remove ${esc(t)}">Remove</button></div>`).join('')
+      +(off.length?`<div class="row"><label class="vh" for="addtool">Add a tool</label><select id="addtool" data-bind="addtool" style="width:100%">${opts([['','Add a tool'],...off],'')}</select></div>`:''));
+    h+=sect('files','Files',`writes ${s.writes}`,(files.length?`<p class="small" style="font-weight:600">Reads</p>${files.map(f=>`<label class="check"><input type="checkbox" id="r-${esc(f)}" data-read="${esc(f)}"${s.reads.includes(f)?' checked':''}><span class="file">${esc(f)}</span></label>`).join('')}`:'<p class="dim small">No earlier step writes a file.</p>')
+      +`<div style="margin-top:8px">${field('writes','Writes',`<input type="text" id="writes" class="file" data-text="writes" value="${esc(s.writes)}">`)}</div>`);
+    h+=sect('limits','Limits',`${s.mins} minutes, $${s.cost}`,`<div class="two">${field('mins','Minutes',`<input type="number" id="mins" min="1" data-text="mins" value="${s.mins}">`)}${field('cost','Dollars',`<input type="number" id="cost" min="0" data-text="cost" value="${s.cost}">`)}</div>`);
+  }else{
+    h+=field('shows',s.type==='approval'?'File to show me':'File to check',`<select id="shows" data-bind="shows">${opts(files.length?files:['No files yet'],s.shows)}</select>`);
+    if(s.type==='approval') h+=field('back','If I send it back, repeat from',`<select id="back" data-bind="back">${opts(before.map(x=>[x.id,x.name]),s.back)}</select>`);
+  }
+  return h+`<div style="border-top:1px solid var(--line);padding-top:12px"><button class="btn" data-act="del">Delete step</button></div>`;
+}
+
+function runs(){
+  const r=S.runs.find(x=>x.n===S.run)||S.runs[0];
+  const sum=x=>x.done?'Done':x.stopped?'Stopped':LABEL[Object.values(x.st).find(v=>v!=='done')]||'Running';
+  const w=r.steps.find(s=>r.st[s.id]==='waiting'),a=w&&askOf(w);
+  let ask='';
+  if(w) ask=w.type==='approval'
+    ?`<section class="ask"><h3>${esc(w.name)}</h3><pre>${esc(OUT[w.shows]||'No content in this mockup.')}</pre>
+      <div class="f" style="margin:12px 0 0"><label for="why">What should change?</label><textarea id="why" aria-describedby="whyerr" style="min-height:60px"></textarea><p class="err" id="whyerr" aria-live="polite"></p></div>
+      <div class="acts"><button class="btn main" data-act="yes">Approve and continue</button><button class="btn" data-act="sendback">Send back</button></div></section>`
+    :`<section class="ask"><h3>${esc(model(w)[1]+' '+a.title)}</h3><pre>${esc(a.body)}</pre><div class="acts"><button class="btn main" data-act="yes">${a.yes}</button><button class="btn" data-act="no">${a.no}</button></div></section>`;
+  const look=r.steps.find(s=>s.id===r.look);
+  const live=!r.done&&!r.stopped;
+  return `<div class="bar"><h2>Runs</h2></div><div class="runs"><div class="runlist">${S.runs.map(x=>`<button id="run-${x.n}" data-act="openrun" data-arg="${x.n}" aria-pressed="${x===r}"><b>${esc(WF[x.wf].name)}</b><br><span class="dim small">${esc(x.when)}. ${sum(x)}</span></button>`).join('')}</div>
+  <div class="page"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2>${esc(WF[r.wf].name)}</h2>${live?'<button class="btn" data-act="stop">Stop run</button>':''}</div>
+  <p class="lead" style="margin-bottom:0">${esc(r.when)}. ${sum(r)}</p>${ask}
+  <div class="list" style="margin-top:16px">${r.steps.map(s=>{const st=r.st[s.id];return `<div class="item"><div class="grow"><b>${esc(s.name)}</b><div class="small dim">${s.type==='ai'?by(conn(s.conn).p,`${model(s)[1]}, ${s.effort}`):s.type==='approval'?by('you','You'):'Yes or no check'}</div></div>
+    ${st==='done'&&s.type==='ai'?`<span class="small dim">${conn(s.conn).cost}</span><button class="btn" id="look-${s.id}" data-act="look" data-arg="${s.id}" aria-pressed="${r.look===s.id}"><span class="file">${esc(s.writes)}</span></button>`:''}${status(st)||'<span class="small dim">Not started</span>'}</div>`}).join('')}</div>
+  ${look?`<div class="head"><h3 class="file">${esc(look.writes)}</h3></div><pre style="background:var(--panel);margin:0">${esc(OUT[look.writes]||'No content in this mockup.')}</pre>`:''}</div></div>`;
+}
+
+const HOW={claude:[['plan','My Claude plan, through Claude Code'],['key','API key']],openai:[['key','API key'],['plan','My ChatGPT plan']],deepseek:[['key','API key']],local:[['url','Server address']]};
+const PROV=Object.fromEntries(CONNS.map(c=>[c.p,{cost:c.cost,models:c.models}]));
+const PNAME={claude:'Claude',openai:'OpenAI',deepseek:'DeepSeek',local:'Local model (Ollama)'};
+function models(){
+  const a=S.add,how=HOW[a.p].some(h=>h[0]===a.how)?a.how:HOW[a.p][0][0];
+  const help={plan:a.p==='claude'?'You sign in inside Claude Code itself. This app never sees your password or token.':'You sign in on the ChatGPT page in your browser. Usage counts toward your plan.',key:'The key is encrypted on this computer and is never written to a workflow folder.',url:'Nothing leaves this computer.'}[how];
+  return `<div class="page"><h2>Models</h2><p class="lead">Every model you can pick in a step comes from one of these connections.</p>
+  <div class="list">${CONNS.map(c=>`<div class="item"><div class="grow"><b>${by(c.p,c.name)}</b><div class="small dim">${esc(c.auth)}</div></div><span class="small${S.tested[c.id]?' st done':' dim'}">${S.tested[c.id]?'Works, and can use tools':`${c.models.length} ${c.models.length===1?'model':'models'}`}</span>${c.need?`<button class="btn" id="in-${c.id}" data-act="signin" data-arg="${c.id}">Sign in</button>`:`<button class="btn" id="test-${c.id}" data-act="test" data-arg="${c.id}" aria-label="Test ${esc(c.name)}">Test</button>`}</div>`).join('')}</div>
+  <div class="head"><h3>Add a connection</h3></div><div class="box"><div class="two">${field('ap','Provider',`<select id="ap" data-bind="add.p">${opts(Object.entries(PNAME),a.p)}</select>`)}${field('ah','How to sign in',`<select id="ah" data-bind="add.how">${opts(HOW[a.p],how)}</select>`)}</div>
+  ${how==='plan'?'':field('av',how==='key'?'API key':'Address',`<input type="text" id="av" readonly value="${how==='key'?'':'http://localhost:11434'}" placeholder="Turned off in this mockup">`)}
+  <p class="small dim" style="margin-bottom:12px">${help}</p><button class="btn main" data-act="addconn">Add connection</button></div></div>`;
+}
+function skills(){
+  const used=n=>Object.values(WF).flatMap(w=>w.steps.filter(s=>s.skills?.includes(n)).map(s=>`${w.name}: ${s.name}`)).join(', ')||'Not used yet';
+  return `<div class="page"><h2>Skills</h2><p class="lead">Reusable know-how that you attach to any step, with any model.</p>
+  <div class="list">${SKILLS.map(k=>`<div class="item"><div class="grow"><b>${esc(k.name)}</b><div class="small dim">${esc(k.desc)}</div></div><span class="small dim">${esc(used(k.name))}</span></div>`).join('')}</div>
+  <div class="head"><h3><label for="base">Instructions for every workflow</label></h3></div><textarea id="base" data-text="base">${esc(baseText)}</textarea></div>`;
+}
+function tools(){
+  return `<div class="page"><h2>Tools</h2><p class="lead">What models may do outside their own files. A step only sees the tools you add to it.</p>
+  ${Object.entries(TOOLS).map(([svc,list])=>`<div class="head"><h3>${svc}</h3></div><div class="list">${list.map(([t,r])=>`<div class="item"><span class="grow">${t}</span><select aria-label="Default rule for ${t}" id="d-${t}" data-default="${t}">${opts([['allow','Allow'],['ask','Ask me'],['block','Block']],r)}</select></div>`).join('')}</div>`).join('')}</div>`;
+}
+
+function render(){
+  const id=document.activeElement?.id,keep=['canvas','side','page'].map(c=>[c,document.querySelector('.'+c)?.scrollTop]);
+  rail();
+  $('main').innerHTML={workflows,runs,models,skills,tools}[S.view]();
+  keep.forEach(([c,y])=>{const el=document.querySelector('.'+c);if(el&&y&&S.last===S.view)el.scrollTop=y});
+  S.last=S.view;
+  loops();
+  if(id&&$(id)) $(id).focus({preventScroll:true});
+}
+function loops(){
+  const f=$('flow');if(!f)return;
+  f.querySelector('svg')?.remove();
+  const p=WF[S.wf].steps.filter(s=>s.loop&&$('n-'+s.loop)).map(s=>{
+    const a=$('n-'+s.id),b=$('n-'+s.loop),y1=a.offsetTop+a.offsetHeight/2,y2=b.offsetTop+b.offsetHeight/2;
+    return `<path d="M1 ${y1}H20V${y2}H3M8 ${y2-4.5}L3 ${y2}L8 ${y2+4.5}" fill="none" stroke="currentColor" stroke-width="1.5"/>`}).join('');
+  if(p) f.insertAdjacentHTML('beforeend',`<svg aria-hidden="true">${p}</svg>`);
+}
+const say=t=>{$('live').textContent=t};
+
+function tick(r){
+  if(r.stopped) return;
+  const s=r.steps.find(x=>!['done','skipped'].includes(r.st[x.id]));
+  if(!s){r.done=true;say(`${WF[r.wf].name} finished`);return render()}
+  if(s.type==='approval'){r.st[s.id]='waiting';say(`${s.name}: waiting for you`);return render()}
+  r.st[s.id]='running';render();
+  setTimeout(()=>{
+    if(r.stopped) return;
+    const a=askOf(s);
+    if(a){r.st[s.id]='waiting';say(model(s)[1]+' '+a.title);return render()}
+    r.st[s.id]='done';if(s.type==='ai') r.look=s.id;
+    tick(r);
+  },1100);
+}
+function openDlg(title,body,close='Close'){
+  $('dlg').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><h2 id="dlgT">${esc(title)}</h2><button class="btn" data-act="close">${close}</button></div>${body}`;
+  if(!$('dlg').open) $('dlg').showModal();
+}
+const SECRET=/\b(sk-[\w-]{16,}|AIza[\w-]{20,}|gh[pous]_\w{20,}|xox[abp]-[\w-]{10,})/;
+const slug=n=>n.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'workflow';
+function outStep(s,all){
+  const path=f=>{const x=all.find(y=>y.writes===f);return x?`${x.id}/${f}`:f},o={id:s.id,type:s.type,name:s.name};
+  if(s.type==='approval') return {...o,shows:path(s.shows),onReject:s.back};
+  if(s.type==='condition') return {...o,checks:path(s.shows)};
+  return {...o,connection:s.conn,model:s.model,effort:s.effort,instructions:s.prompt,skills:s.skills,tools:s.tools,reads:s.reads.map(path),writes:s.writes,
+    limits:{maxMinutes:+s.mins,maxCostUsd:+s.cost},...(s.loop?{onFail:{goTo:s.loop,maxTimes:3}}:{})};
+}
+function bundle(all){
+  const ws=all?Object.values(WF):[WF[S.wf]],steps=ws.flatMap(w=>w.steps);
+  return {format:'aiworkflow',version:1,exportedAt:new Date().toISOString(),
+    connections:CONNS.filter(c=>all||steps.some(s=>s.conn===c.id)).map(c=>({id:c.id,name:c.name,provider:c.p,signIn:c.how,...(c.how==='url'?{address:c.auth}:{})})),
+    skills:SKILLS.filter(k=>all||steps.some(s=>s.skills?.includes(k.name))).map(k=>({name:k.name,files:{'SKILL.md':`---\nname: ${k.name}\ndescription: ${k.desc}\n---\n`}})),
+    ...(all?{general:{instructions:baseText,toolRules:Object.fromEntries(Object.values(TOOLS).flat())}}:{}),
+    workflows:ws.map(w=>({name:w.name,instructions:w.goal,
+      start:w.start.mode==='manual'?{type:'manual',fields:w.start.label?[w.start.label]:[]}:{type:'schedule',every:w.start.every},
+      steps:w.steps.map(s=>outStep(s,w.steps)),links:w.steps.slice(1).map((s,i)=>({from:w.steps[i].id,to:s.id}))}))};
+}
+function exportDlg(what){
+  const all=what==='all',text=JSON.stringify(bundle(all),null,2),leak=text.match(SECRET);
+  S.exp={name:(all?'all-settings':slug(WF[S.wf].name))+'.json',text};
+  openDlg('Export',`${field('exp','What to export',`<select id="exp" data-exp="1">${opts([['one',`This workflow: ${WF[S.wf].name}`],['all','Everything: workflows, connections, skills and tool rules']],what)}</select>`)}
+    <p class="small dim">API keys, sign-ins, memory and past runs are never included.</p>
+    ${leak?`<p class="err">Your instructions contain something that looks like a key (${esc(leak[0].slice(0,6))}...). Remove it before you share this file.</p>`:''}
+    <pre style="max-height:42vh;overflow:auto" tabindex="0" aria-label="File contents">${esc(text)}</pre>
+    <div class="acts"><button class="btn main" data-act="save">Save ${esc(S.exp.name)}</button></div>`);
+}
+
+let made=0;
+const uid=()=>'i'+(++made)+Date.now(),str=v=>typeof v==='string'?v:'',arr=v=>Array.isArray(v)?v:[];
+const uniq=(n,taken,sep=' ')=>{let x=n,i=2;while(taken.includes(x))x=n+sep+i++;return x};
+const about=k=>str(k.files?.['SKILL.md']).match(/^description: (.*)$/m)?.[1]||'';
+function problem(b){
+  if(b?.format!=='aiworkflow') return 'This JSON file was not exported from this app.';
+  if(b.version!==1) return 'This file comes from a different version of the app. Update the app, then try again.';
+  if(!arr(b.workflows).length) return 'This file has no workflows in it.';
+  for(const w of b.workflows){
+    if(!str(w?.name)||!Array.isArray(w.steps)) return 'One of the workflows in this file is incomplete.';
+    const i=w.steps.findIndex(s=>!str(s?.id)||!str(s.name)||!['ai','approval','condition'].includes(s.type));
+    if(i>=0) return `Step ${i+1} of ${w.name} is incomplete.`;
+    const s=w.steps.find(s=>s.type==='ai'&&!arr(b.connections).some(c=>c?.id===s.connection&&str(c.name)));
+    if(s) return `The step ${s.name} uses a connection that is not in the file.`;
+  }
+  return '';
+}
+function importDlg(file,text){
+  let b,err='';
+  try{b=JSON.parse(text)}catch{err='This file is not valid JSON.'}
+  err=err||problem(b);
+  if(err) return openDlg('This file cannot be imported',`<p>${esc(err)} Nothing was changed.</p>`);
+  const steps=b.workflows.flatMap(w=>w.steps),used=b.connections.filter(c=>b.general||steps.some(s=>s.connection===c.id));
+  const reset=[...new Set(steps.flatMap(s=>Object.entries(s.tools||{}).filter(([k,r])=>r==='allow'&&CHANGES.includes(k)).map(x=>x[0])))];
+  const have=arr(b.skills).filter(k=>SKILLS.some(x=>x.name===k?.name&&x.desc===about(k))).map(k=>k.name),add=arr(b.skills).map(k=>str(k?.name)).filter(n=>n&&!have.includes(n));
+  const mine=Object.values(WF).map(w=>w.name),notes=[];
+  const known=Object.values(TOOLS).flat().map(x=>x[0]),gone=[...new Set(steps.flatMap(s=>Object.keys(s.tools||{})))].filter(k=>!known.includes(k));
+  if(gone.length) notes.push(`These tools are not set up here, so they are left out: ${gone.join(', ')}.`);
+  if(reset.length) notes.push(`These will ask you first, even though the file allows them: ${reset.join(', ')}.`);
+  if(b.workflows.some(w=>w.start?.type==='schedule')) notes.push('Schedules stay off until you turn them on.');
+  S.imp={b,used};
+  openDlg(`Import ${file}`,`<h3>Workflows</h3>${b.workflows.map((w,i)=>`<div class="row"><span>${esc(w.name)} <span class="dim small">${w.steps.length} steps</span></span>${mine.includes(w.name)?`<select id="iw-${i}" aria-label="You already have ${esc(w.name)}">${opts([['both','Keep both'],['replace','Replace mine']],'both')}</select>`:''}</div>`).join('')}
+    ${used.length?`<h3 style="margin-top:14px">Connections</h3>${used.map((c,i)=>{
+      const known=Object.hasOwn(HOW,c.provider),hit=CONNS.find(x=>x.p===c.provider&&x.how===c.signIn)||CONNS.find(x=>x.p===c.provider);
+      return `<div class="row"><span>${esc(c.name)}</span><select id="ic-${i}" aria-label="Connection to use for ${esc(c.name)}">${opts([...(hit||known?[]:[['','Choose a connection']]),...CONNS.map(x=>[x.id,'Use '+x.name]),...(known?[['new','Add it, sign in later']]:[])],hit?hit.id:known?'new':'')}</select></div>`}).join('')}`:''}
+    ${add.length||have.length?`<h3 style="margin-top:14px">Skills</h3><p class="small dim">${esc([add.length?'Adds '+add.map(n=>{const x=uniq(n,SKILLS.map(k=>k.name),'-');return x===n?n:`${n} as ${x}, because yours is different`}).join(', ')+'.':'',have.length?'You already have '+have.join(', ')+'.':''].join(' ').trim())}</p>`:''}
+    ${b.general?'<label class="check" style="margin-top:12px"><input type="checkbox" id="gen"><span>Also replace my general instructions and tool rules</span></label>':''}
+    ${notes.map(n=>`<p class="small" style="margin-top:10px">${esc(n)}</p>`).join('')}
+    <p class="err" id="ierr" aria-live="polite"></p><div class="acts"><button class="btn main" data-act="doimport">Import</button></div>`,'Cancel');
+}
+function doimport(){
+  const {b,used}=S.imp,map=new Map(),sk=new Map(),all=Object.values(TOOLS).flat();
+  for(const [i,c] of used.entries()){
+    const v=$('ic-'+i).value;
+    if(!v){$('ierr').textContent=`Choose a connection for ${c.name}.`;return $('ic-'+i).focus()}
+    map.set(c.id,v);
+  }
+  for(const c of used) if(map.get(c.id)==='new'){
+    const id='c'+uid(),like=PROV[c.provider];
+    CONNS.push({...like,id,name:uniq(c.name,CONNS.map(x=>x.name)),p:c.provider,how:HOW[c.provider].some(h=>h[0]===c.signIn)?c.signIn:HOW[c.provider][0][0],auth:'Not signed in yet',need:true});map.set(c.id,id);
+  }
+  for(const k of arr(b.skills)){
+    if(!str(k?.name)) continue;
+    const same=SKILLS.find(x=>x.name===k.name),desc=about(k),n=same&&same.desc!==desc?uniq(k.name,SKILLS.map(x=>x.name),'-'):k.name;
+    if(!same||n!==k.name) SKILLS.push({name:n,desc});
+    sk.set(k.name,n);
+  }
+  const base=f=>str(f).split('/').pop();
+  const steps=list=>{
+    const ids=new Map(list.map(s=>[s.id,'s'+uid()]));
+    return list.map(s=>{
+      const o={id:ids.get(s.id),type:s.type,name:s.name};
+      if(s.type==='approval') return {...o,shows:base(s.shows),back:ids.get(s.onReject)};
+      if(s.type==='condition') return {...o,shows:base(s.checks)};
+      const c=conn(map.get(s.connection)),m=c.models.find(x=>x[0]===s.model),tools={};
+      for(const [k,r] of Object.entries(s.tools||{})) if(all.some(t=>t[0]===k)) tools[k]=r==='allow'&&!CHANGES.includes(k)?'allow':'ask';
+      return ai(o.id,s.name,c.id,(m||c.models[0])[0],m?.[2].includes(s.effort)?s.effort:null,base(s.writes)||'output.md',{prompt:str(s.instructions),tools,reads:arr(s.reads).map(base),
+        skills:arr(s.skills).map(n=>sk.get(n)||SKILLS.find(x=>x.name===n)?.name).filter(Boolean),mins:+s.limits?.maxMinutes||20,cost:+s.limits?.maxCostUsd||2,loop:ids.get(s.onFail?.goTo),miss:m?'':str(s.model),lost:str(s.effort)});
+    });
+  };
+  const added=b.workflows.map((w,i)=>{
+    const clash=Object.keys(WF).find(k=>WF[k].name===w.name),swap=clash&&$('iw-'+i)?.value==='replace',id=swap?clash:'w'+uid(),x=w.start;
+    WF[id]={name:swap?w.name:uniq(w.name,Object.values(WF).map(y=>y.name)),goal:str(w.instructions),steps:steps(w.steps),
+      start:x?.type==='schedule'?{mode:'schedule',label:'',every:EVERY.includes(x.every)?x.every:'1 day',off:true}:{mode:'manual',label:str(x?.fields?.[0]),every:'15 minutes'}};
+    return id;
+  });
+  if($('gen')?.checked){
+    baseText=str(b.general.instructions);
+    all.forEach(t=>{const r=b.general.toolRules?.[t[0]];if(['allow','ask','block'].includes(r)) t[1]=r==='allow'&&CHANGES.includes(t[0])?'ask':r});
+  }
+  $('dlg').close();S.wf=added[0];S.sel='start';S.view='workflows';
+  S.msg=added.length>1?`Imported ${added.length} workflows`:`Imported ${WF[added[0]].name}`;
+  const fix=added.flatMap(id=>WF[id].steps).filter(s=>s.type==='ai'&&(!s.effort||conn(s.conn).need)).length;
+  if(fix) S.msg+=`. ${fix} ${fix===1?'step needs':'steps need'} a fix before you run`;
+  say(S.msg);render();
+}
+const cur=()=>S.runs.find(x=>x.n===S.run)||S.runs[0];
+const wait=r=>r.steps.find(s=>r.st[s.id]==='waiting');
+const ACT={
+  view(v){S.view=v;render()},
+  sel(id){S.sel=id;render()},
+  insert(i){const id='s'+Date.now();WF[S.wf].steps.splice(+i,0,ai(id,'New step','claude-code','claude-opus-5-6','medium',`output-${WF[S.wf].steps.length+1}.md`));S.sel=id;render();$('name').select()},
+  del(){const l=WF[S.wf].steps,i=l.indexOf(step());l.splice(i,1);S.sel=l[Math.min(i,l.length-1)]?.id||'start';render()},
+  newwf(){const id='w'+Date.now();WF[id]={name:`New workflow ${Object.keys(WF).length-1}`,goal:'',start:{mode:'manual',label:'',every:'15 minutes'},steps:[]};S.wf=id;S.sel='start';render()},
+  run(){
+    const w=WF[S.wf],bad=w.steps.find(s=>s.type==='ai'&&(!s.effort||conn(s.conn).need));
+    if(bad){S.sel=bad.id;return render()}
+    if(!w.steps.length){$('endnote').className='err';$('endnote').style.textAlign='center';$('endnote').textContent='Add a step before you run. Press + above.';say('Add a step before you run');return $('flow').querySelector('.link button').focus()}
+    const r={n:S.runs.length+1,wf:S.wf,when:'Just now',steps:structuredClone(w.steps),st:{}};S.runs.unshift(r);S.run=r.n;tick(r);
+  },
+  openrun(n){S.run=+n;S.view='runs';render()},
+  look(id){cur().look=id;render()},
+  yes(){const r=cur(),s=wait(r);r.st[s.id]='done';if(s.type==='ai')r.look=s.id;tick(r)},
+  no(){const r=cur(),s=wait(r);if(askOf(s).stop)return ACT.stop();r.st[s.id]='skipped';tick(r)},
+  sendback(){
+    const t=$('why');if(!t.value.trim()){$('whyerr').textContent='Write what should change first.';return t.focus()}
+    const r=cur(),s=wait(r),i=r.steps.findIndex(x=>x.id===s.back);
+    r.steps.slice(Math.max(i,0)).forEach(x=>delete r.st[x.id]);tick(r);
+  },
+  stop(){const r=cur();r.stopped=true;for(const k in r.st)if(['running','waiting'].includes(r.st[k]))r.st[k]='stopped';render()},
+  test(id){S.tested[id]=true;say(`${conn(id).name} works`);render()},
+  untool(t){delete step().tools[t];render()},
+  addconn(){
+    const a=S.add,h=HOW[a.p].find(x=>x[0]===a.how)||HOW[a.p][0],like=CONNS.find(c=>c.p===a.p);
+    CONNS.push({...like,id:'c'+Date.now(),name:`${PNAME[a.p]} ${CONNS.filter(c=>c.p===a.p).length+1}`,auth:h[1],how:h[0]});render();
+  },
+  preview(){
+    const s=step(),w=WF[S.wf];
+    openDlg(`Prompt for ${s.name}`,`<pre>${esc(`# Every workflow\n${baseText}\n\n# ${w.name}\n${w.goal}\n\n# This step\n${s.prompt||'(no instructions yet)'}\n\n# Skills you can open\n${s.skills.map(k=>`- ${k}: ${SKILLS.find(x=>x.name===k).desc}`).join('\n')||'None'}\n\n# Files to read\n${s.reads.map(f=>'- '+f).join('\n')||'None'}\n\n# Write your result to\n${s.writes}`)}</pre>`);
+  },
+  close(){$('dlg').close()},
+  signin(id){const c=conn(id);delete c.need;c.auth=HOW[c.p].find(h=>h[0]===c.how)?.[1]||'API key';render()},
+  import(){$('file').click()},
+  export(){exportDlg('one')},
+  save(){
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([S.exp.text],{type:'application/json'}));a.download=S.exp.name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('dlg').close();
+  },
+  doimport
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b){S.msg='';ACT[b.dataset.act](b.dataset.arg)}});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();e.target.value='';importDlg(f.name,text)});
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.open;if(k)S.open[k]=e.target.open},true);
+document.addEventListener('input',e=>{
+  const k=e.target.dataset.text,v=e.target.value,s=step(),w=WF[S.wf];
+  if(e.target.id==='why') $('whyerr').textContent='';
+  if(!k) return;
+  if(k==='base') baseText=v; else if(k==='goal') w.goal=v; else if(k==='start.label') w.start.label=v;
+  else{
+    if(k==='writes') w.steps.forEach(x=>{if(x.reads)x.reads=x.reads.map(f=>f===s.writes?v:f);if(x.shows===s.writes)x.shows=v});
+    s[k]=v;
+    if(k==='name') $('n-'+s.id).querySelector('.top span').textContent=v;
+    if(k==='writes') $('s-files').querySelector('span').textContent='writes '+v;
+    if(k==='mins'||k==='cost') $('s-limits').querySelector('span').textContent=s.mins+' minutes, $'+s.cost;
+  }
+});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset,v=e.target.value,s=step(),w=WF[S.wf];
+  const flip=(l,x)=>{const i=l.indexOf(x);i<0?l.push(x):l.splice(i,1)};
+  if(d.exp) return exportDlg(v);
+  if(d.sched) w.start.off=!e.target.checked;
+  else if(d.skill) flip(s.skills,d.skill);
+  else if(d.read) flip(s.reads,d.read);
+  else if(d.rule) s.tools[d.rule]=v;
+  else if(d.default){Object.values(TOOLS).flat().find(t=>t[0]===d.default)[1]=v;return}
+  else if(!d.bind) return;
+  else if(d.bind==='wf'){S.wf=v;S.sel=w!==WF[v]&&WF[v].steps[0]?.id||'start'}
+  else if(d.bind==='addtool') s.tools[v]=Object.values(TOOLS).flat().find(t=>t[0]===v)[1]==='allow'?'allow':'ask';
+  else if(d.bind.startsWith('start.')) w.start[d.bind.slice(6)]=v;
+  else if(d.bind.startsWith('add.')) S.add[d.bind.slice(4)]=v;
+  else if(d.bind==='type'){
+    const f=w.steps.slice(0,w.steps.indexOf(s)).filter(x=>x.writes);
+    w.steps[w.steps.indexOf(s)]=v==='ai'?ai(s.id,s.name,'claude-code','claude-opus-5-6','medium','output.md'):{id:s.id,type:v,name:s.name,shows:f.at(-1)?.writes||'No files yet',back:f.at(-1)?.id};
+  }
+  else{
+    s[d.bind]=v;
+    if(['conn','model','effort'].includes(d.bind)) s.miss='';
+    if(d.bind==='conn') s.model=conn(v).models[0][0];
+    if(['conn','model'].includes(d.bind)&&s.effort&&!model(s)[2].includes(s.effort)){s.lost=s.effort;s.effort=null}
+  }
+  render();
+});
+addEventListener('resize',loops);
+render();
+</script>
+</body>
+</html>

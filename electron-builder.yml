@@ -1,0 +1,28 @@
+# The setup program for Windows ("npm run installer") and the disk image for macOS ("npm run installer:mac", only on a Mac).
+# Both go into the folder dist. scripts/mac-zip.mjs reads this file as well.
+# The setup installs for one person, without administrator rights, and never touches the workflows, runs and connections.
+appId: aiworkflow-orchestrator # src/main/index.ts uses it too.
+directories:
+  buildResources: resources # Has the icon and installer.nsh.
+files:
+  - out/**
+  - resources/icon.ico
+  - resources/bar.png
+win:
+  target: nsis
+nsis:
+  artifactName: ${productName}-Setup-${version}.${ext}
+  differentialPackage: false # Only for updates from the internet.
+  packElevateHelper: false # Only for programs that need administrator rights.
+mac:
+  appId: local.aiworkflow-orchestrator
+  target:
+    target: dmg
+    arch: arm64
+  artifactName: ${productName}-Mac-${version}.${ext}
+  category: public.app-category.productivity
+  identity: "-" # Signed on the Mac itself, without a paid Apple account.
+  hardenedRuntime: false # Only for a paid account. Without one, the app would not start.
+  extendInfo:
+    NSAppSleepDisabled: true # Otherwise macOS slows the app down while its window is closed, and schedules start late.
+publish: null

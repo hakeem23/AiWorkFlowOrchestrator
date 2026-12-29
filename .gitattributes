@@ -1,0 +1,3 @@
+# Git keeps every text file with simple line ends. Windows only runs .cmd files with its own.
+* text=auto
+*.cmd text eol=crlf

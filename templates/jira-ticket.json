@@ -1,0 +1,177 @@
+{
+  "format": "aiworkflow",
+  "version": 1,
+  "exportedAt": "2026-12-28T00:00:00.000Z",
+  "connections": [
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "provider": "claude",
+      "signIn": "plan"
+    }
+  ],
+  "skills": [],
+  "workflows": [
+    {
+      "name": "Jira ticket",
+      "instructions": "The ticket says what has to be done. Do not add work that it does not ask for.",
+      "start": {
+        "type": "manual",
+        "fields": [
+          "Ticket, for example SHOP-123 or its address"
+        ]
+      },
+      "steps": [
+        {
+          "id": "analyze",
+          "type": "ai",
+          "name": "Analyze",
+          "connection": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "max",
+          "instructions": "First get the id of the Jira site, because the other tools need it. Then read the Jira ticket from the start of this workflow, with its description and comments, and look at the project to see which parts are involved.\n\nWrite an analysis with these parts:\n\n- What is asked, in your own words, and why\n- What counts as done\n- The files and parts of the project that are involved\n- Risks\n- Open questions, each with the answer you would assume\n\nDo not plan the solution yet. Do not change anything in Jira.",
+          "tools": {
+            "jira.getAccessibleAtlassianResources": "allow",
+            "jira.getJiraIssue": "allow",
+            "jira.listJiraIssueComments": "allow",
+            "project.read": "allow"
+          },
+          "reads": [
+            "start/input.md"
+          ],
+          "writes": "analysis.md",
+          "limits": {
+            "maxMinutes": 30,
+            "maxCostUsd": 3
+          }
+        },
+        {
+          "id": "plan",
+          "type": "ai",
+          "name": "Plan",
+          "connection": "claude",
+          "model": "claude-fable-5-2",
+          "effort": "high",
+          "instructions": "Write a plan that someone else can follow without asking back. Look at the project where the analysis is not enough.\n\n- The approach in two or three sentences, and why\n- The changes, file by file, in the order to do them\n- How to test it, with the exact commands\n- The open questions from the analysis, and which answer this plan assumes\n\nKeep the change as small as the ticket allows.",
+          "tools": {
+            "project.read": "allow"
+          },
+          "reads": [
+            "start/input.md",
+            "analyze/analysis.md"
+          ],
+          "writes": "plan.md",
+          "limits": {
+            "maxMinutes": 30,
+            "maxCostUsd": 5
+          }
+        },
+        {
+          "id": "approve-plan",
+          "type": "approval",
+          "name": "Approve plan",
+          "shows": "plan/plan.md",
+          "onReject": "plan"
+        },
+        {
+          "id": "implement",
+          "type": "ai",
+          "name": "Implement",
+          "connection": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "instructions": "Do what the plan says, in the project folder. Follow the style of the code around it. Add or change the tests that the plan asks for, and run them.\n\nIf the plan does not work somewhere, do the smallest thing that does, and write down why.\n\nThen write a short report:\n\n- What you changed, by file\n- What you tested, and the result\n- What is different from the plan\n- The name of the branch",
+          "tools": {
+            "project.read": "allow",
+            "project.edit": "allow",
+            "project.run": "ask"
+          },
+          "reads": [
+            "analyze/analysis.md",
+            "plan/plan.md"
+          ],
+          "writes": "report.md",
+          "limits": {
+            "maxMinutes": 60,
+            "maxCostUsd": 10
+          }
+        },
+        {
+          "id": "review",
+          "type": "ai",
+          "name": "Review",
+          "connection": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "xhigh",
+          "instructions": "Check the work against the analysis and the plan. Go through all changes, and look at the code around them in the project.\n\nLook for mistakes, missing parts, cases that break, missing tests, and changes that nobody asked for.\n\nList every problem that has to be fixed, with its file, its line, and what is wrong. Leave out matters of taste. If nothing has to be fixed, say so in one sentence.",
+          "tools": {
+            "project.read": "allow"
+          },
+          "reads": [
+            "analyze/analysis.md",
+            "plan/plan.md",
+            "implement/report.md",
+            "implement/changes.diff"
+          ],
+          "writes": "review.md",
+          "limits": {
+            "maxMinutes": 30,
+            "maxCostUsd": 4
+          },
+          "onFail": {
+            "goTo": "implement",
+            "maxTimes": 3
+          }
+        },
+        {
+          "id": "update-ticket",
+          "type": "ai",
+          "name": "Update ticket",
+          "connection": "claude",
+          "model": "claude-sonnet-5-6",
+          "effort": "medium",
+          "instructions": "First get the id of the Jira site, because the other tools need it. Then add one comment to the Jira ticket. Say what was changed, how it was tested, and on which branch it is. Write for people who have not seen the code, in at most 150 words.\n\nThen move the ticket to the status that means \"ready for review\". If there is no such status, leave it where it is.\n\nWrite down exactly what you changed in Jira, and what you did not.",
+          "tools": {
+            "jira.getAccessibleAtlassianResources": "allow",
+            "jira.getJiraIssue": "allow",
+            "jira.listJiraIssueTransitions": "allow",
+            "jira.addOrEditJiraIssueComment": "ask",
+            "jira.transitionJiraIssue": "ask"
+          },
+          "reads": [
+            "start/input.md",
+            "implement/report.md",
+            "review/review.md"
+          ],
+          "writes": "ticket.md",
+          "limits": {
+            "maxMinutes": 15,
+            "maxCostUsd": 1
+          }
+        }
+      ],
+      "links": [
+        {
+          "from": "analyze",
+          "to": "plan"
+        },
+        {
+          "from": "plan",
+          "to": "approve-plan"
+        },
+        {
+          "from": "approve-plan",
+          "to": "implement"
+        },
+        {
+          "from": "implement",
+          "to": "review"
+        },
+        {
+          "from": "review",
+          "to": "update-ticket"
+        }
+      ]
+    }
+  ]
+}
